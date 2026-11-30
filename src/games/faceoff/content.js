@@ -275,11 +275,18 @@ export const UNLOCKABLES = [
     abilities: [
       { kind: 'beam', name: 'Incineration Cannon', every: 10, lasts: 4, damage: 5, tick: 1, colour: '#ff7a1a', width: 1.7 },
       { kind: 'barrage', name: 'Missile Barrage', every: 7, count: 8, damage: 4, speed: 460, length: 0, colour: '#d0d4dc', style: 'missile', size: 6 },
+      // Self-Repair: the first time he drops to half health, he patches
+      // himself up for 50.
+      { kind: 'repair', name: 'Self-Repair', below: 0.5, heal: 50 },
     ],
   }),
   fighter({ id: 'yuji', name: 'Yuji', colour: '#ff9aa8', shade: '#8a3040' }),
   fighter({ id: 'frieza', name: 'Frieza', colour: '#c88aff', shade: '#4a1a7a' }),
-  fighter({ id: 'susie', name: 'Susie', colour: '#b46ad6', shade: '#4a1a6a' }),
+  // Tough: everything that hits Susie does a fifth less.
+  fighter({
+    id: 'susie', name: 'Susie', colour: '#b46ad6', shade: '#4a1a6a',
+    abilities: [{ kind: 'tough', name: 'Tough', reduce: 0.2 }],
+  }),
   // At half health the Knight changes shape, and stays changed.
   // The first hit that would knock it out leaves it on 1 instead, and it does
   // its final attack: stars come in from all round the box to it, hang
@@ -302,7 +309,12 @@ export const UNLOCKABLES = [
   }),
   fighter({ id: 'toriel', name: 'Toriel', colour: '#a060d0', shade: '#4a2a7a' }),
   fighter({ id: 'lastbreath', name: 'Last Breath Sans', colour: '#7ad8ff', shade: '#1a4a7a' }),
-  fighter({ id: 'frisk', name: 'Frisk', colour: '#5ab0ff', shade: '#7a3aa0' }),
+  // Determination: the first hit that would knock Frisk out, they load their
+  // SAVE instead - back to the health they had 10 seconds before.
+  fighter({
+    id: 'frisk', name: 'Frisk', colour: '#5ab0ff', shade: '#7a3aa0',
+    abilities: [{ kind: 'determination', name: 'Determination', back: 10 }],
+  }),
   fighter({ id: 'gojo1b', name: 'Gojo 1B%', colour: '#b48aff', shade: '#3a1a8a' }),
   fighter({ id: 'fullpower', name: 'Saitama Full Power', colour: '#ffe04a', shade: '#a02020' }),
 ];

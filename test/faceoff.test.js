@@ -234,6 +234,41 @@ test('the swords and stars draw', async () => {
   assert.ok(ctx.calls > 60);
 });
 
+test('Genos repairs himself for 50 the first time he drops to half', () => {
+  const f = createFight({ a: ['genos'], b: ['garou'], random: seededRandom(9) });
+  const genos = frontOf(f, 'a');
+  hurt(f, genos, 120);
+  assert.equal(genos.hp, 130, 'not yet');
+  hurt(f, genos, 10);
+  assert.equal(genos.hp, 170, '120 + 50');
+  hurt(f, genos, 60);
+  assert.equal(genos.hp, 110, 'only the once');
+});
+
+test('Susie takes a fifth less from everything', () => {
+  const f = createFight({ a: ['susie'], b: ['garou'], random: seededRandom(9) });
+  const susie = frontOf(f, 'a');
+  assert.equal(hurt(f, susie, 50, { from: frontOf(f, 'b') }), 40);
+  assert.equal(hurt(f, susie, 10, { kind: 'burn' }), 8);
+});
+
+test('Frisk loads their SAVE on the first fatal hit: back to the health of 10 seconds before', () => {
+  const f = createFight({ a: ['frisk'], b: ['garou'], random: seededRandom(9) });
+  quiet(f);
+  const [frisk, garou] = [frontOf(f, 'a'), frontOf(f, 'b')];
+  frisk.hp = frisk.maxHp = 250;
+  const step = () => { frisk.hitLock = garou.hitLock = 99; f.sinceBump = 0; garou.x = frisk.x + 400; stepFight(f, 1 / 30); };
+  for (let i = 0; i < 30 * 3; i += 1) step();      // 250 at about 3s in
+  hurt(f, frisk, 100);                              // 150
+  for (let i = 0; i < 30 * 12; i += 1) step();     // past 10s on
+  hurt(f, frisk, 100);                              // 50
+  for (let i = 0; i < 30 * 2; i += 1) step();
+  hurt(f, frisk, 1000);                             // fatal
+  assert.equal(frisk.hp, 150, 'the health of 10 seconds ago');
+  hurt(f, frisk, 1000);
+  assert.equal(frisk.hp, 0, 'only the once');
+});
+
 test('a four-strong team fights through all four', () => {
   const f = createFight({ a: ['lastbreath', 'frisk', 'gojo1b', 'fullpower'], b: ['saitama'], random: seededRandom(3) });
   assert.equal(f.sides.a.team.length, 4);
