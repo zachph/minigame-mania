@@ -252,21 +252,21 @@ test('Susie takes a fifth less from everything', () => {
   assert.equal(hurt(f, susie, 10, { kind: 'burn' }), 8);
 });
 
-test('Frisk loads their SAVE on the first fatal hit: back to the health of 10 seconds before', () => {
+test('Frisk has 20 health and 20 lives: knocked out, back at full, until the last', () => {
   const f = createFight({ a: ['frisk'], b: ['garou'], random: seededRandom(9) });
-  quiet(f);
-  const [frisk, garou] = [frontOf(f, 'a'), frontOf(f, 'b')];
-  frisk.hp = frisk.maxHp = 250;
-  const step = () => { frisk.hitLock = garou.hitLock = 99; f.sinceBump = 0; garou.x = frisk.x + 400; stepFight(f, 1 / 30); };
-  for (let i = 0; i < 30 * 3; i += 1) step();      // 250 at about 3s in
-  hurt(f, frisk, 100);                              // 150
-  for (let i = 0; i < 30 * 12; i += 1) step();     // past 10s on
-  hurt(f, frisk, 100);                              // 50
-  for (let i = 0; i < 30 * 2; i += 1) step();
-  hurt(f, frisk, 1000);                             // fatal
-  assert.equal(frisk.hp, 150, 'the health of 10 seconds ago');
-  hurt(f, frisk, 1000);
-  assert.equal(frisk.hp, 0, 'only the once');
+  const frisk = frontOf(f, 'a');
+  assert.equal(frisk.maxHp, 20);
+  assert.equal(frisk.livesLeft, 20);
+  hurt(f, frisk, 5);
+  assert.equal(frisk.hp, 15);
+  hurt(f, frisk, 500);
+  assert.equal(frisk.hp, 20, 'back at full');
+  assert.equal(frisk.livesLeft, 19);
+  for (let i = 0; i < 18; i += 1) hurt(f, frisk, 500);
+  assert.equal(frisk.livesLeft, 1);
+  assert.equal(frisk.hp, 20);
+  hurt(f, frisk, 500);
+  assert.equal(frisk.hp, 0, 'the twentieth is the last');
 });
 
 test('a four-strong team fights through all four', () => {

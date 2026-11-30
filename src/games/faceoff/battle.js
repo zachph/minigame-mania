@@ -63,6 +63,7 @@ export function makeFighter(id, { slot = 0, side = 'a' } = {}) {
     maxHp: spec.hp,
     hp: spec.hp,
     dodgesLeft: spec.dodges,
+    livesLeft: spec.lives || 1,
     radius: BALL_RADIUS,
     mass: 1,
     x: 0, y: 0, vx: 0, vy: 0,
@@ -223,29 +224,6 @@ function takeOffBlindfold(fight, gojo, foe, domain) {
   }
 }
 
-/**
- * Frisk would have gone down: they load their SAVE instead, back to the
- * health they had `back` seconds ago (at least 1). Only the once.
- */
-function loadSave(fight, who, ability) {
-  who.saveLoaded = true;
-  const then = fight.time - ability.back;
-  const kept = (who.saves || []).find((s) => s.time >= then);
-  who.hp = Math.max(1, Math.round((kept ? kept.hp : 1) * 10) / 10);
-  who.burn = null;
-  fight.events.push({ kind: 'heal', uid: who.uid, amount: who.hp });
-  say(fight, `${who.name} loads their SAVE`, { side: who.side });
-}
-
-/** Frisk keeps a note of their health, so there is a SAVE to go back to. */
-function noteSave(fight, who) {
-  const ability = abilityOf(who, 'determination');
-  if (!ability || who.saveLoaded) return;
-  const saves = (who.saves ||= []);
-  if (!saves.length || fight.time - saves.at(-1).time >= 0.25) saves.push({ time: fight.time, hp: who.hp });
-  while (saves.length && saves[0].time < fight.time - ability.back - 1) saves.shift();
-}
-
 /** How long the final attack's blades are, tip to tail. */
 export const BLADE_SIZE = 36;
 
@@ -348,9 +326,13 @@ export function hurt(fight, target, amount, { from = null, kind = 'bump' } = {})
   if (from) from.dealt += dealt;
   fight.events.push({ kind: 'damage', uid: target.uid, amount: dealt, source: kind });
 
-  const save = abilityOf(target, 'determination');
-  if (target.hp <= 0 && save && !target.saveLoaded) {
-    loadSave(fight, target, save);
+  if (target.hp <= 0 && target.livesLeft > 1) {
+    // Frisk: a life gone, straight back at full health.
+    target.livesLeft -= 1;
+    target.hp = target.maxHp;
+    target.burn = null;
+    fight.events.push({ kind: 'life', uid: target.uid, left: target.livesLeft });
+    say(fight, `${target.name} keeps going - ${target.livesLeft} ${target.livesLeft === 1 ? 'life' : 'lives'} left`, { side: target.side });
     return dealt;
   }
   const repair = abilityOf(target, 'repair');
@@ -584,7 +566,6 @@ function clearSpot(fight, who, foe) {
  */
 function tickAbilities(fight, who, foe, dt) {
   if (who.hp <= 0) return;
-  noteSave(fight, who);
   if (inFinale(fight, who)) return;           // all he is doing is the Last Attack
   for (const ability of abilitiesOf(who)) {
     if (!isClock(ability)) continue;

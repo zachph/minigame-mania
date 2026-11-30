@@ -38,7 +38,9 @@ function portrait(spec) {
 
 /** What the card says under the name: health, and dodges for the one that has them. */
 function statLine(spec) {
-  return spec.dodges > 0 ? `${spec.hp} HP - dodges the first ${spec.dodges}` : `${spec.hp} HP`;
+  if (spec.dodges > 0) return `${spec.hp} HP - dodges the first ${spec.dodges}`;
+  if (spec.lives > 1) return `${spec.hp} HP - ${spec.lives} lives`;
+  return `${spec.hp} HP`;
 }
 
 export class SelectPanel {
