@@ -309,11 +309,11 @@ export const UNLOCKABLES = [
   }),
   fighter({ id: 'toriel', name: 'Toriel', colour: '#a060d0', shade: '#4a2a7a' }),
   fighter({ id: 'lastbreath', name: 'Last Breath Sans', colour: '#7ad8ff', shade: '#1a4a7a' }),
-  // Determination: the first hit that would knock Frisk out, they load their
-  // SAVE instead - back to the health they had 10 seconds before.
+  // Determination: only 20 health, but 20 lives. Knocked out, Frisk comes
+  // straight back at full health with a life gone - until the last one.
   fighter({
-    id: 'frisk', name: 'Frisk', colour: '#5ab0ff', shade: '#7a3aa0',
-    abilities: [{ kind: 'determination', name: 'Determination', back: 10 }],
+    id: 'frisk', name: 'Frisk', hp: 20, lives: 20, colour: '#5ab0ff', shade: '#7a3aa0',
+    abilities: [{ kind: 'lives', name: 'Determination' }],
   }),
   fighter({ id: 'gojo1b', name: 'Gojo 1B%', colour: '#b48aff', shade: '#3a1a8a' }),
   fighter({ id: 'fullpower', name: 'Saitama Full Power', colour: '#ffe04a', shade: '#a02020' }),

@@ -154,6 +154,10 @@ export function drawStatus(ctx, who, x, y, align = 'left', helper = null) {
     ctx.font = `bold 12px ${FONT}`;
     ctx.fillStyle = '#9be8ff';
     ctx.fillText(`dodges left ${who.dodgesLeft}`, left, y + 20);
+  } else if (who.livesLeft > 1) {
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.fillStyle = '#ff6a8a';
+    ctx.fillText(`lives left ${who.livesLeft}`, left, y + 20);
   }
   ctx.font = `bold 12px ${FONT}`;
   const notes = [];
@@ -165,7 +169,7 @@ export function drawStatus(ctx, who, x, y, align = 'left', helper = null) {
   // Under the health bar, wrapping onto a second line rather than running off
   // the edge - Sans has a dodge count and three countdowns.
   const edge = Math.min(left + w + 40, 950);
-  let at = left + (who.dodgesLeft > 0 ? 160 : 0);
+  let at = left + (who.dodgesLeft > 0 || who.livesLeft > 1 ? 160 : 0);
   let line = y + 20;
   for (const note of notes) {
     const width = ctx.measureText(note.text).width;

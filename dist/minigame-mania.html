@@ -15575,11 +15575,11 @@ const UNLOCKABLES = [
   }),
   fighter({ id: 'toriel', name: 'Toriel', colour: '#a060d0', shade: '#4a2a7a' }),
   fighter({ id: 'lastbreath', name: 'Last Breath Sans', colour: '#7ad8ff', shade: '#1a4a7a' }),
-  // Determination: the first hit that would knock Frisk out, they load their
-  // SAVE instead - back to the health they had 10 seconds before.
+  // Determination: only 20 health, but 20 lives. Knocked out, Frisk comes
+  // straight back at full health with a life gone - until the last one.
   fighter({
-    id: 'frisk', name: 'Frisk', colour: '#5ab0ff', shade: '#7a3aa0',
-    abilities: [{ kind: 'determination', name: 'Determination', back: 10 }],
+    id: 'frisk', name: 'Frisk', hp: 20, lives: 20, colour: '#5ab0ff', shade: '#7a3aa0',
+    abilities: [{ kind: 'lives', name: 'Determination' }],
   }),
   fighter({ id: 'gojo1b', name: 'Gojo 1B%', colour: '#b48aff', shade: '#3a1a8a' }),
   fighter({ id: 'fullpower', name: 'Saitama Full Power', colour: '#ffe04a', shade: '#a02020' }),
@@ -15717,6 +15717,7 @@ function makeFighter(id, { slot = 0, side = 'a' } = {}) {
     maxHp: spec.hp,
     hp: spec.hp,
     dodgesLeft: spec.dodges,
+    livesLeft: spec.lives || 1,
     radius: BALL_RADIUS,
     mass: 1,
     x: 0, y: 0, vx: 0, vy: 0,
@@ -15877,29 +15878,6 @@ function takeOffBlindfold(fight, gojo, foe, domain) {
   }
 }
 
-/**
- * Frisk would have gone down: they load their SAVE instead, back to the
- * health they had `back` seconds ago (at least 1). Only the once.
- */
-function loadSave(fight, who, ability) {
-  who.saveLoaded = true;
-  const then = fight.time - ability.back;
-  const kept = (who.saves || []).find((s) => s.time >= then);
-  who.hp = Math.max(1, Math.round((kept ? kept.hp : 1) * 10) / 10);
-  who.burn = null;
-  fight.events.push({ kind: 'heal', uid: who.uid, amount: who.hp });
-  say(fight, `${who.name} loads their SAVE`, { side: who.side });
-}
-
-/** Frisk keeps a note of their health, so there is a SAVE to go back to. */
-function noteSave(fight, who) {
-  const ability = abilityOf(who, 'determination');
-  if (!ability || who.saveLoaded) return;
-  const saves = (who.saves ||= []);
-  if (!saves.length || fight.time - saves.at(-1).time >= 0.25) saves.push({ time: fight.time, hp: who.hp });
-  while (saves.length && saves[0].time < fight.time - ability.back - 1) saves.shift();
-}
-
 /** How long the final attack's blades are, tip to tail. */
 const BLADE_SIZE = 36;
 
@@ -16002,9 +15980,13 @@ function hurt(fight, target, amount, { from = null, kind = 'bump' } = {}) {
   if (from) from.dealt += dealt;
   fight.events.push({ kind: 'damage', uid: target.uid, amount: dealt, source: kind });
 
-  const save = abilityOf(target, 'determination');
-  if (target.hp <= 0 && save && !target.saveLoaded) {
-    loadSave(fight, target, save);
+  if (target.hp <= 0 && target.livesLeft > 1) {
+    // Frisk: a life gone, straight back at full health.
+    target.livesLeft -= 1;
+    target.hp = target.maxHp;
+    target.burn = null;
+    fight.events.push({ kind: 'life', uid: target.uid, left: target.livesLeft });
+    say(fight, `${target.name} keeps going - ${target.livesLeft} ${target.livesLeft === 1 ? 'life' : 'lives'} left`, { side: target.side });
     return dealt;
   }
   const repair = abilityOf(target, 'repair');
@@ -16238,7 +16220,6 @@ function clearSpot(fight, who, foe) {
  */
 function tickAbilities(fight, who, foe, dt) {
   if (who.hp <= 0) return;
-  noteSave(fight, who);
   if (inFinale(fight, who)) return;           // all he is doing is the Last Attack
   for (const ability of abilitiesOf(who)) {
     if (!isClock(ability)) continue;
@@ -17903,7 +17884,9 @@ function portrait(spec) {
 
 /** What the card says under the name: health, and dodges for the one that has them. */
 function statLine(spec) {
-  return spec.dodges > 0 ? `${spec.hp} HP - dodges the first ${spec.dodges}` : `${spec.hp} HP`;
+  if (spec.dodges > 0) return `${spec.hp} HP - dodges the first ${spec.dodges}`;
+  if (spec.lives > 1) return `${spec.hp} HP - ${spec.lives} lives`;
+  return `${spec.hp} HP`;
 }
 
 class SelectPanel {
@@ -18183,6 +18166,10 @@ function drawStatus(ctx, who, x, y, align = 'left', helper = null) {
     ctx.font = `bold 12px ${FONT}`;
     ctx.fillStyle = '#9be8ff';
     ctx.fillText(`dodges left ${who.dodgesLeft}`, left, y + 20);
+  } else if (who.livesLeft > 1) {
+    ctx.font = `bold 12px ${FONT}`;
+    ctx.fillStyle = '#ff6a8a';
+    ctx.fillText(`lives left ${who.livesLeft}`, left, y + 20);
   }
   ctx.font = `bold 12px ${FONT}`;
   const notes = [];
@@ -18194,7 +18181,7 @@ function drawStatus(ctx, who, x, y, align = 'left', helper = null) {
   // Under the health bar, wrapping onto a second line rather than running off
   // the edge - Sans has a dodge count and three countdowns.
   const edge = Math.min(left + w + 40, 950);
-  let at = left + (who.dodgesLeft > 0 ? 160 : 0);
+  let at = left + (who.dodgesLeft > 0 || who.livesLeft > 1 ? 160 : 0);
   let line = y + 20;
   for (const note of notes) {
     const width = ctx.measureText(note.text).width;
@@ -19060,6 +19047,8 @@ class FaceoffGame {
       } else if (event.kind === 'ability') {
         const at = this.whereIs(event.uid);
         this.popups.push({ x: at.x, y: at.y - 22, text: event.name.toUpperCase(), colour: '#ff0', size: 14, life: 1.1, maxLife: 1.1 });
+      } else if (event.kind === 'life') {
+        this.popups.push({ ...this.whereIs(event.uid), text: `${event.left} LIVES LEFT`, colour: '#ff6a8a', size: 16, life: 1.0, maxLife: 1.0 });
       } else if (event.kind === 'undying') {
         this.popups.push({ ...this.whereIs(event.uid), text: 'UNDYNE THE UNDYING', colour: '#ffd84a', size: 22, life: 1.6, maxLife: 1.6 });
       } else if (event.kind === 'teleport') {
