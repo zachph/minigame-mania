@@ -311,9 +311,16 @@ export const UNLOCKABLES = [
   fighter({ id: 'lastbreath', name: 'Last Breath Sans', colour: '#7ad8ff', shade: '#1a4a7a' }),
   // Determination: only 20 health, but 20 lives. Knocked out, Frisk comes
   // straight back at full health with a life gone - until the last one.
+  // And they gain LOVE as they fight.
   fighter({
     id: 'frisk', name: 'Frisk', hp: 20, lives: 20, colour: '#5ab0ff', shade: '#7a3aa0',
-    abilities: [{ kind: 'lives', name: 'Determination' }],
+    abilities: [
+      { kind: 'lives', name: 'Determination' },
+      // LOVE: every hit Frisk lands has a 5% chance to raise their LV, as in
+      // Undertale - max HP goes up 4 a level (20 at LV 1, 99 at LV 20) and
+      // their hits do more: 8, 12, 18, 25, 31, 38, 43, 49, 56, then 60.
+      { kind: 'levels', name: 'LOVE', chance: 0.05, max: 20, damage: [8, 12, 18, 25, 31, 38, 43, 49, 56, 60] },
+    ],
   }),
   fighter({ id: 'gojo1b', name: 'Gojo 1B%', colour: '#b48aff', shade: '#3a1a8a' }),
   fighter({ id: 'fullpower', name: 'Saitama Full Power', colour: '#ffe04a', shade: '#a02020' }),

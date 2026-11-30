@@ -64,6 +64,7 @@ export function makeFighter(id, { slot = 0, side = 'a' } = {}) {
     hp: spec.hp,
     dodgesLeft: spec.dodges,
     livesLeft: spec.lives || 1,
+    lv: 1,             // Frisk's LOVE
     radius: BALL_RADIUS,
     mass: 1,
     x: 0, y: 0, vx: 0, vy: 0,
@@ -395,6 +396,19 @@ export function heal(fight, target, amount) {
  * One hit landed by `from` on `to`, with whatever `from` adds on a hit:
  * Saitama's Serious Punch, Garou's second hit, Ralsei's burn.
  */
+/** Max HP at a level, as in Undertale: 20 at LV 1, 4 more a level, 99 at LV 20. */
+export const hpAtLevel = (lv) => (lv >= 20 ? 99 : 16 + 4 * lv);
+
+/** Frisk's LOVE goes up: more max HP, and the HP that comes with it. */
+function levelUp(fight, who) {
+  who.lv += 1;
+  const gain = hpAtLevel(who.lv) - who.maxHp;
+  who.maxHp += gain;
+  if (who.hp > 0) who.hp += gain;
+  fight.events.push({ kind: 'level', uid: who.uid, lv: who.lv });
+  say(fight, `${who.name}'s LOVE increased - LV ${who.lv}`, { side: who.side });
+}
+
 export function strike(fight, from, to, amount) {
   const punch = abilityOf(from, 'instakill');
   if (punch && fight.random() < punch.chance) {
@@ -402,7 +416,10 @@ export function strike(fight, from, to, amount) {
     // Everything it has. A dodge still eats it, and Undyne still gets her roll.
     return hurt(fight, to, to.hp + 100000, { from, kind: 'instakill' });
   }
+  const love = abilityOf(from, 'levels');
+  if (love) amount = love.damage[Math.min(from.lv, love.damage.length) - 1] * fight.sides[from.side].scale;
   let dealt = hurt(fight, to, amount, { from });
+  if (love && from.lv < love.max && fight.random() < love.chance) levelUp(fight, from);
   const twice = abilityOf(from, 'double');
   if (twice && to.hp > 0 && fight.random() < twice.chance) {
     announce(fight, from, twice.name);

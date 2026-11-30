@@ -269,6 +269,46 @@ test('Frisk has 20 health and 20 lives: knocked out, back at full, until the las
   assert.equal(frisk.hp, 0, 'the twentieth is the last');
 });
 
+test('Frisk\'s LOVE: hits do 8, 12, 18 ... 56, then 60, and each hit has a 5% chance to level up', async () => {
+  const { hpAtLevel } = await import('../src/games/faceoff/battle.js');
+  const f = createFight({ a: ['frisk'], b: ['garou'], random: () => 0.99 });   // never levels on its own
+  const [frisk, garou] = [frontOf(f, 'a'), frontOf(f, 'b')];
+  garou.hp = garou.maxHp = 100000;
+  const want = [8, 12, 18, 25, 31, 38, 43, 49, 56, 60, 60, 60];
+  want.forEach((damage, i) => {
+    frisk.lv = i + 1;
+    assert.equal(strike(f, frisk, garou, 20), damage, `LV ${i + 1}`);
+  });
+  assert.equal(hpAtLevel(1), 20);
+  assert.equal(hpAtLevel(2), 24);
+  assert.equal(hpAtLevel(19), 92);
+  assert.equal(hpAtLevel(20), 99);
+
+  let ups = 0;
+  for (let seed = 1; seed <= 400; seed += 1) {
+    const g = createFight({ a: ['frisk'], b: ['garou'], random: seededRandom(seed) });
+    const [fr, ga] = [frontOf(g, 'a'), frontOf(g, 'b')];
+    ga.hp = ga.maxHp = 100000;
+    strike(g, fr, ga, 20);
+    if (fr.lv === 2) ups += 1;
+  }
+  assert.ok(ups > 8 && ups < 35, `${ups} of 400 levelled up`);
+});
+
+test('a level up adds max HP and the HP with it, and stops at LV 20', () => {
+  const f = createFight({ a: ['frisk'], b: ['garou'], random: () => 0.0 });    // always levels
+  const [frisk, garou] = [frontOf(f, 'a'), frontOf(f, 'b')];
+  garou.hp = garou.maxHp = 100000;
+  frisk.hp = 10;
+  strike(f, frisk, garou, 20);
+  assert.equal(frisk.lv, 2);
+  assert.equal(frisk.maxHp, 24);
+  assert.equal(frisk.hp, 14);
+  for (let i = 0; i < 30; i += 1) strike(f, frisk, garou, 20);
+  assert.equal(frisk.lv, 20);
+  assert.equal(frisk.maxHp, 99);
+});
+
 test('a four-strong team fights through all four', () => {
   const f = createFight({ a: ['lastbreath', 'frisk', 'gojo1b', 'fullpower'], b: ['saitama'], random: seededRandom(3) });
   assert.equal(f.sides.a.team.length, 4);
