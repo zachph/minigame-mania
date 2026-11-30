@@ -206,6 +206,8 @@ class FaceoffGame {
       } else if (event.kind === 'ability') {
         const at = this.whereIs(event.uid);
         this.popups.push({ x: at.x, y: at.y - 22, text: event.name.toUpperCase(), colour: '#ff0', size: 14, life: 1.1, maxLife: 1.1 });
+      } else if (event.kind === 'level') {
+        this.popups.push({ ...this.whereIs(event.uid), text: `LV ${event.lv}`, colour: '#ffd84a', size: 22, life: 1.3, maxLife: 1.3 });
       } else if (event.kind === 'life') {
         this.popups.push({ ...this.whereIs(event.uid), text: `${event.left} LIVES LEFT`, colour: '#ff6a8a', size: 16, life: 1.0, maxLife: 1.0 });
       } else if (event.kind === 'undying') {
