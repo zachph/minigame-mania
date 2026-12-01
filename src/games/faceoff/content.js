@@ -287,13 +287,14 @@ export const UNLOCKABLES = [
     id: 'susie', name: 'Susie', colour: '#b46ad6', shade: '#4a1a6a',
     abilities: [{ kind: 'tough', name: 'Tough', reduce: 0.2 }],
   }),
-  // At half health the Knight changes shape, and stays changed.
+  // At half health the Knight changes shape, and stays changed - and hits
+  // half as hard again: 1.5x damage.
   // The first hit that would knock it out leaves it on 1 instead, and it does
   // its final attack: stars come in from all round the box to it, hang
   // there, then fly back out. Each one that touches the enemy does 5, going in
   // and again coming out. Nothing touches the Knight while it does it.
   fighter({
-    id: 'roaringknight', name: 'The Roaring Knight', colour: '#e8ecff', shade: '#101018', halfHead: 'roaringknight-half',
+    id: 'roaringknight', name: 'The Roaring Knight', colour: '#e8ecff', shade: '#101018', halfHead: 'roaringknight-half', halfPower: 1.5,
     abilities: [
       // Sword Dance: every 15 seconds, swords appear one after another round
       // the outside of the box, each pointing in through wherever the enemy

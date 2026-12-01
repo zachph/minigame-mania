@@ -174,8 +174,14 @@ export function becomeUndying(who) {
  * that come at him go nowhere. A fighter that runs out may get one more go:
  * Undyne rolls, once, to come back undying.
  */
-/** How hard a fighter's attacks land: Goku's forms multiply everything he does. */
-export const powerOf = (who) => who?.form?.power || who?.spec?.power || 1;
+/**
+ * How hard a fighter's attacks land: Goku's forms multiply everything he
+ * does, and so does the Roaring Knight's half-health shape.
+ */
+export const powerOf = (who) => who?.form?.power
+  || (who?.halfForm && who.spec.halfPower)
+  || who?.spec?.power
+  || 1;
 
 /** Goku moves up to whichever form his health has reached - never back down. */
 function checkForms(fight, who) {

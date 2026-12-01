@@ -80,6 +80,8 @@ test('the Roaring Knight changes shape at half health, and stays changed', async
   assert.ok(knight.halfForm);
   heal(f, knight, 200);
   assert.ok(knight.halfForm, 'healing does not change it back');
+  const garou = frontOf(f, 'b');
+  assert.equal(hurt(f, garou, 10, { from: knight }), 15, 'and it hits 1.5x as hard');
   const ctx = createFakeContext();
   HEADS['roaringknight-half'](ctx);
   drawBall(ctx, knight);
