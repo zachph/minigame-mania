@@ -295,6 +295,9 @@ export const UNLOCKABLES = [
   // and again coming out. Nothing touches the Knight while it does it.
   fighter({
     id: 'roaringknight', name: 'The Roaring Knight', colour: '#e8ecff', shade: '#101018', halfHead: 'roaringknight-half', halfPower: 1.5,
+    // Knocked out after its final attack, it comes back as Kaizo Knight - the
+    // same Knight, but white - at full health, once.
+    rebirth: { name: 'Kaizo Knight', head: 'kaizoknight' },
     abilities: [
       // Sword Dance: every 15 seconds, swords appear one after another round
       // the outside of the box, each pointing in through wherever the enemy

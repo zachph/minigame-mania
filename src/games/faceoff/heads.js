@@ -560,15 +560,14 @@ HEADS.susie = (ctx) => {
   }
 };
 
-HEADS.roaringknight = (ctx) => {
+function knightHead(ctx, BLACK, PALE) {
   // A pitch-black silhouette on a pale disc, like its sprite: spiked
   // shoulders flaring out to the sides, a wide flat helm narrowing to a point
   // at the chin, two branching antlers standing straight up from its corners,
   // and a jagged white V across the bottom of the helm for its visor.
-  const BLACK = '#030305';
-  const EDGE = '#030305';
+  const EDGE = BLACK;
   // Black on pale, like its sprite, so the silhouette reads on the dark box.
-  circle(ctx, 0, 0, 1.0, '#e4e6ee');
+  circle(ctx, 0, 0, 1.0, PALE);
   const outline = (draw, width = 0.06) => {
     draw();
     ctx.fillStyle = BLACK;
@@ -618,12 +617,17 @@ HEADS.roaringknight = (ctx) => {
   ctx.lineTo(0, 0.18);
   ctx.lineTo(0.06, 0.08); ctx.lineTo(0.12, 0.1); ctx.lineTo(0.22, 0.0); ctx.lineTo(0.27, 0.04);
   ctx.lineTo(0.36, 0.0);
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = PALE === '#e4e6ee' ? '#fff' : '#030305';
   ctx.lineWidth = 0.05;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke();
-};
+}
+
+HEADS.roaringknight = (ctx) => knightHead(ctx, '#030305', '#e4e6ee');
+
+// Kaizo Knight: the same Knight, but white - colours swapped.
+HEADS.kaizoknight = (ctx) => knightHead(ctx, '#f6f7fc', '#15151c');
 
 HEADS['roaringknight-half'] = (ctx) => {
   // Half health: it opens up. Two thick horns curve up and out from a white

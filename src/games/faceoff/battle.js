@@ -353,6 +353,20 @@ export function hurt(fight, target, amount, { from = null, kind = 'bump' } = {})
     startConverge(fight, target, converge);
     return dealt;
   }
+  if (target.hp <= 0 && target.spec.rebirth && !target.reborn) {
+    // The Roaring Knight's last trick: back as Kaizo Knight, at full health.
+    const converge = abilityOf(target, 'converge');
+    if (!converge || target.convergeUsed) {
+      target.reborn = true;
+      target.name = target.spec.rebirth.name;
+      target.hp = target.maxHp;
+      target.halfForm = false;
+      target.burn = null;
+      fight.events.push({ kind: 'reborn', uid: target.uid });
+      say(fight, `The Roaring Knight becomes ${target.name}`, { side: target.side });
+      return dealt;
+    }
+  }
   const domain = abilityOf(target, 'domain');
   if (target.hp <= 0 && domain && !target.blindfoldOff && from?.id === domain.against) {
     takeOffBlindfold(fight, target, from, domain);
@@ -365,7 +379,7 @@ export function hurt(fight, target, amount, { from = null, kind = 'bump' } = {})
   }
   if (target.hp > 0) checkForms(fight, target);
   // A fighter with a second look changes into it at half health, for good.
-  if (target.spec.halfHead && target.hp > 0 && target.hp <= target.maxHp / 2) target.halfForm = true;
+  if (target.spec.halfHead && !target.reborn && target.hp > 0 && target.hp <= target.maxHp / 2) target.halfForm = true;
 
   if (target.hp <= 0) {
     const ability = abilityOf(target, 'undying');

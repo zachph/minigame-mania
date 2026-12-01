@@ -155,7 +155,29 @@ test('the Roaring Knight survives its first fatal hit on 1 and does its final at
   assert.ok(garou.taken - before >= 10, `blades did ${garou.taken - before}`);
   assert.equal(knight.hp, 1);
   hurt(f, knight, 1000, { from: garou });
-  assert.equal(knight.hp, 0, 'only the first fatal hit');
+  assert.equal(f.converges.length, 0, 'only the first fatal hit brings the final attack');
+  assert.equal(knight.name, 'Kaizo Knight', 'the next one brings Kaizo Knight');
+});
+
+test('after its final attack, the Knight comes back once as Kaizo Knight at full health', async () => {
+  const { HEADS } = await import('../src/games/faceoff/heads.js');
+  const f = createFight({ a: ['roaringknight'], b: ['garou'], random: seededRandom(5) });
+  const [knight, garou] = [frontOf(f, 'a'), frontOf(f, 'b')];
+  garou.hp = garou.maxHp = 100000;
+  hurt(f, knight, 1000, { from: garou });                 // final attack
+  f.converges = [];
+  hurt(f, knight, 1000, { from: garou });                 // Kaizo
+  assert.equal(knight.name, 'Kaizo Knight');
+  assert.equal(knight.hp, knight.maxHp);
+  assert.equal(knight.halfForm, false);
+  hurt(f, knight, 200, { from: garou });
+  assert.equal(knight.halfForm, false, 'Kaizo keeps its own look');
+  hurt(f, knight, 1000, { from: garou });
+  assert.equal(knight.hp, 0, 'and then it is over');
+  const ctx = createFakeContext();
+  HEADS.kaizoknight(ctx);
+  drawBall(ctx, { ...knight, hp: 10 });
+  assert.ok(ctx.calls > 10);
 });
 
 test('the blades draw', async () => {

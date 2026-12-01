@@ -15561,6 +15561,9 @@ const UNLOCKABLES = [
   // and again coming out. Nothing touches the Knight while it does it.
   fighter({
     id: 'roaringknight', name: 'The Roaring Knight', colour: '#e8ecff', shade: '#101018', halfHead: 'roaringknight-half', halfPower: 1.5,
+    // Knocked out after its final attack, it comes back as Kaizo Knight - the
+    // same Knight, but white - at full health, once.
+    rebirth: { name: 'Kaizo Knight', head: 'kaizoknight' },
     abilities: [
       // Sword Dance: every 15 seconds, swords appear one after another round
       // the outside of the box, each pointing in through wherever the enemy
@@ -16015,6 +16018,20 @@ function hurt(fight, target, amount, { from = null, kind = 'bump' } = {}) {
     startConverge(fight, target, converge);
     return dealt;
   }
+  if (target.hp <= 0 && target.spec.rebirth && !target.reborn) {
+    // The Roaring Knight's last trick: back as Kaizo Knight, at full health.
+    const converge = abilityOf(target, 'converge');
+    if (!converge || target.convergeUsed) {
+      target.reborn = true;
+      target.name = target.spec.rebirth.name;
+      target.hp = target.maxHp;
+      target.halfForm = false;
+      target.burn = null;
+      fight.events.push({ kind: 'reborn', uid: target.uid });
+      say(fight, `The Roaring Knight becomes ${target.name}`, { side: target.side });
+      return dealt;
+    }
+  }
   const domain = abilityOf(target, 'domain');
   if (target.hp <= 0 && domain && !target.blindfoldOff && from?.id === domain.against) {
     takeOffBlindfold(fight, target, from, domain);
@@ -16027,7 +16044,7 @@ function hurt(fight, target, amount, { from = null, kind = 'bump' } = {}) {
   }
   if (target.hp > 0) checkForms(fight, target);
   // A fighter with a second look changes into it at half health, for good.
-  if (target.spec.halfHead && target.hp > 0 && target.hp <= target.maxHp / 2) target.halfForm = true;
+  if (target.spec.halfHead && !target.reborn && target.hp > 0 && target.hp <= target.maxHp / 2) target.halfForm = true;
 
   if (target.hp <= 0) {
     const ability = abilityOf(target, 'undying');
@@ -17647,15 +17664,14 @@ HEADS.susie = (ctx) => {
   }
 };
 
-HEADS.roaringknight = (ctx) => {
+function knightHead(ctx, BLACK, PALE) {
   // A pitch-black silhouette on a pale disc, like its sprite: spiked
   // shoulders flaring out to the sides, a wide flat helm narrowing to a point
   // at the chin, two branching antlers standing straight up from its corners,
   // and a jagged white V across the bottom of the helm for its visor.
-  const BLACK = '#030305';
-  const EDGE = '#030305';
+  const EDGE = BLACK;
   // Black on pale, like its sprite, so the silhouette reads on the dark box.
-  circle(ctx, 0, 0, 1.0, '#e4e6ee');
+  circle(ctx, 0, 0, 1.0, PALE);
   const outline = (draw, width = 0.06) => {
     draw();
     ctx.fillStyle = BLACK;
@@ -17705,12 +17721,17 @@ HEADS.roaringknight = (ctx) => {
   ctx.lineTo(0, 0.18);
   ctx.lineTo(0.06, 0.08); ctx.lineTo(0.12, 0.1); ctx.lineTo(0.22, 0.0); ctx.lineTo(0.27, 0.04);
   ctx.lineTo(0.36, 0.0);
-  ctx.strokeStyle = '#fff';
+  ctx.strokeStyle = PALE === '#e4e6ee' ? '#fff' : '#030305';
   ctx.lineWidth = 0.05;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.stroke();
-};
+}
+
+HEADS.roaringknight = (ctx) => knightHead(ctx, '#030305', '#e4e6ee');
+
+// Kaizo Knight: the same Knight, but white - colours swapped.
+HEADS.kaizoknight = (ctx) => knightHead(ctx, '#f6f7fc', '#15151c');
 
 HEADS['roaringknight-half'] = (ctx) => {
   // Half health: it opens up. Two thick horns curve up and out from a white
@@ -18102,7 +18123,7 @@ function drawBall(ctx, who, { flash = 0, trail = [] } = {}) {
   ctx.beginPath();
   ctx.arc(who.x, who.y, who.radius, 0, TAU);
   ctx.fill();
-  const head = who.undying ? 'undying' : who.kind === 'whis' ? 'whis' : who.form ? `${who.id}-${who.form.id}` : who.halfForm ? who.spec.halfHead : who.blindfoldOff ? `${who.id}-eyes` : who.id;
+  const head = who.undying ? 'undying' : who.kind === 'whis' ? 'whis' : who.form ? `${who.id}-${who.form.id}` : who.reborn ? who.spec.rebirth.head : who.halfForm ? who.spec.halfHead : who.blindfoldOff ? `${who.id}-eyes` : who.id;
   drawHead(ctx, head, who.x, who.y, who.radius * 0.95);
   // A dash leaves streaks of water behind it.
   if (who.dash) {
@@ -19078,6 +19099,8 @@ class FaceoffGame {
       } else if (event.kind === 'ability') {
         const at = this.whereIs(event.uid);
         this.popups.push({ x: at.x, y: at.y - 22, text: event.name.toUpperCase(), colour: '#ff0', size: 14, life: 1.1, maxLife: 1.1 });
+      } else if (event.kind === 'reborn') {
+        this.popups.push({ ...this.whereIs(event.uid), text: 'KAIZO KNIGHT', colour: '#fff', size: 24, life: 1.6, maxLife: 1.6 });
       } else if (event.kind === 'level') {
         this.popups.push({ ...this.whereIs(event.uid), text: `LV ${event.lv}`, colour: '#ffd84a', size: 22, life: 1.3, maxLife: 1.3 });
       } else if (event.kind === 'life') {
