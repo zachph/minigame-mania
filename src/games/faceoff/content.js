@@ -297,7 +297,21 @@ export const UNLOCKABLES = [
     id: 'roaringknight', name: 'The Roaring Knight', colour: '#e8ecff', shade: '#101018', halfHead: 'roaringknight-half', halfPower: 1.5,
     // Knocked out after its final attack, it comes back as Kaizo Knight - the
     // same Knight, but white - at full health, once.
-    rebirth: { name: 'Kaizo Knight', head: 'kaizoknight' },
+    rebirth: {
+      name: 'Kaizo Knight', head: 'kaizoknight',
+      // Kaizo Knight's attacks are the Knight's, improved.
+      abilities: [
+        // Sword Dance with Red Slices at the same time.
+        { kind: 'swords', name: 'Sword Dance', every: 15, count: 5, gap: 0.35, warn: 0.9, strike: 0.22, share: 0.25,
+          withSlices: { waves: [1, 2, 4], gap: 1.0, warn: 0.6, strike: 0.25, damage: 10, spread: 70 } },
+        // Slice Ambush: three slices at once, 25 each - then a ring spreads
+        // out from Kaizo Knight for 3 seconds, 25 more to whoever it touches.
+        { kind: 'slices', name: 'Slice Ambush', every: 12, waves: [3], gap: 1.0, warn: 0.6, strike: 0.25, damage: 25, spread: 70,
+          ring: { lasts: 3, from: 40, to: 420, damage: 25 } },
+        // Its own final attack, with a second layer of stars.
+        { kind: 'converge', name: 'Final Attack', blades: 14, layers: 2, damage: 5, gather: 1.6, hold: 0.5, scatter: 1.2 },
+      ],
+    },
     abilities: [
       // Sword Dance: every 15 seconds, swords appear one after another round
       // the outside of the box, each pointing in through wherever the enemy

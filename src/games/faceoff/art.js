@@ -610,6 +610,24 @@ export function drawSlice(ctx, slice, time = 0) {
   ctx.restore();
 }
 
+/** A Slice Ambush ring: a red-glowing white circle spreading out from the Knight. */
+export function drawRing(ctx, ring) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(BOX.x, BOX.y, BOX.w, BOX.h);
+  ctx.clip();
+  const { x, y } = ring.owner;
+  ctx.beginPath();
+  ctx.arc(x, y, ring.radius, 0, TAU);
+  ctx.strokeStyle = 'rgba(255, 30, 30, 0.45)';
+  ctx.lineWidth = 22;
+  ctx.stroke();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** One of the Knight's swords, drawn pointing along +x from its hilt at 0. */
 function knightSword(ctx, length = 96) {
   const INK = '#050508';

@@ -24,6 +24,7 @@ import {
   drawBones,
   drawConverge,
   drawSword,
+  drawRing,
   drawSpikes,
   drawBox,
   drawVoid,
@@ -314,6 +315,7 @@ class FaceoffGame {
     for (const shot of this.fight.shots) drawShot(ctx, shot);
     for (const c of this.fight.converges) drawConverge(ctx, c, this.clock);
     for (const sword of this.fight.swords) drawSword(ctx, sword, this.clock);
+    for (const ring of this.fight.rings) drawRing(ctx, ring);
     for (const blaster of this.fight.blasters) {
       drawBlaster(ctx, blaster, this.clock);
     }

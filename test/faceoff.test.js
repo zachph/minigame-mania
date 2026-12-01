@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seededRandom } from '../src/core/utils.js';
 import { BALL_RADIUS, BASE_HP, BOX, isChessAnswer, CRUISE, FIGHTERS, FIGHT_LIMIT, STORY, TEAM_SIZE, TOWER, getFighter } from '../src/games/faceoff/content.js';
-import { BONE_GAP, beamLine, onSword, swordLine, resolveDomain, boneAt, boneGapAt, bump, inBones, onBeam, createFight, frontOf, heal, hurt, isBeaten, pressureAt, runFight, stepFight, strike } from '../src/games/faceoff/battle.js';
+import { BONE_GAP, abilitiesOf, beamLine, onSword, swordLine, resolveDomain, boneAt, boneGapAt, bump, inBones, onBeam, createFight, frontOf, heal, hurt, isBeaten, pressureAt, runFight, stepFight, strike } from '../src/games/faceoff/battle.js';
 import { drawBall, drawBanner, drawBench, drawBox, drawPopup, drawScreen, drawStatus } from '../src/games/faceoff/art.js';
 import { createFakeContext } from './helpers.js';
 
@@ -172,12 +172,72 @@ test('after its final attack, the Knight comes back once as Kaizo Knight at full
   assert.equal(knight.halfForm, false);
   hurt(f, knight, 200, { from: garou });
   assert.equal(knight.halfForm, false, 'Kaizo keeps its own look');
+  hurt(f, knight, 1000, { from: garou });             // Kaizo's own final attack
+  f.converges = [];
   hurt(f, knight, 1000, { from: garou });
   assert.equal(knight.hp, 0, 'and then it is over');
   const ctx = createFakeContext();
   HEADS.kaizoknight(ctx);
   drawBall(ctx, { ...knight, hp: 10 });
   assert.ok(ctx.calls > 10);
+});
+
+/** A Kaizo Knight, straight after coming back, against a Garou who cannot die. */
+function kaizoFight() {
+  const f = createFight({ a: ['roaringknight'], b: ['garou'], random: seededRandom(12) });
+  const [knight, garou] = [frontOf(f, 'a'), frontOf(f, 'b')];
+  garou.hp = garou.maxHp = 100000;
+  hurt(f, knight, 1000, { from: garou });
+  f.converges = [];
+  hurt(f, knight, 1000, { from: garou });
+  for (const k of Object.keys(knight.timers)) knight.timers[k] = -1000;
+  return { f, knight, garou };
+}
+
+test('Kaizo Knight has its own attacks: Sword Dance with Red Slices, and Slice Ambush', () => {
+  const { knight } = kaizoFight();
+  assert.deepEqual(abilitiesOf(knight).map((a) => a.name), ['Sword Dance', 'Slice Ambush', 'Final Attack']);
+});
+
+test('Kaizo Knight\'s own final attack has a second layer of stars, and the fatal hit after it is the end', () => {
+  const { f, knight, garou } = kaizoFight();
+  hurt(f, knight, 1000, { from: garou });
+  assert.equal(knight.hp, 1);
+  assert.equal(f.converges.length, 1);
+  const layers = new Set(f.converges[0].blades.map((b) => b.layer));
+  assert.deepEqual([...layers], [0, 1]);
+  assert.equal(f.converges[0].blades.length, 28);
+  f.converges = [];
+  hurt(f, knight, 1000, { from: garou });
+  assert.equal(knight.hp, 0);
+});
+
+test('Kaizo Knight\'s Sword Dance brings Red Slices at the same time', () => {
+  const { f, knight, garou } = kaizoFight();
+  knight.timers.swords = 15 - 1e-6;
+  garou.hitLock = knight.hitLock = 99;
+  stepFight(f, 1 / 60);
+  assert.equal(f.swordRuns.length, 1);
+  assert.equal(f.sliceRuns.length, 1);
+  assert.ok(f.swords.some((s) => s.style === 'slice') && f.swords.some((s) => s.style !== 'slice'));
+});
+
+test('Slice Ambush: three slices of 25, then a ring that spreads for 3 seconds, 25 on a touch', () => {
+  const { f, knight, garou } = kaizoFight();
+  knight.timers.slices = 12 - 1e-6;
+  knight.x = BOX.x + 150; knight.y = BOX.y + BOX.h / 2;
+  const hold = { x: knight.x + 250, y: knight.y };
+  const step = () => { Object.assign(garou, hold); knight.x = BOX.x + 150; knight.y = BOX.y + BOX.h / 2; garou.hitLock = knight.hitLock = 99; f.sinceBump = 0; stepFight(f, 1 / 60); };
+  step();
+  assert.equal(f.swords.filter((s) => s.style === 'slice').length, 3, 'three at once');
+  assert.ok(f.swords.every((s) => s.damage === 25));
+  let ringSeen = 0;
+  const before = garou.taken;
+  for (let i = 0; i < 60 * 5; i += 1) { step(); if (f.rings.length) ringSeen = Math.max(ringSeen, f.rings[0].radius); }
+  assert.ok(ringSeen > 400, 'the ring spread out');
+  const dealt = garou.taken - before;
+  assert.ok(dealt >= 25 && dealt % 25 === 0, `${dealt}: the ring, maybe slices too`);
+  assert.equal(f.rings.length, 0, 'and it is gone after 3 seconds');
 });
 
 test('the blades draw', async () => {

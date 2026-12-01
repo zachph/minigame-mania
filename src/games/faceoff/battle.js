@@ -40,7 +40,7 @@ import {
 const MAX_SUB_STEP = 1 / 120;
 
 /** Every ability a fighter has. */
-export const abilitiesOf = (who) => who?.spec?.abilities || [];
+export const abilitiesOf = (who) => who?.abilities || who?.spec?.abilities || [];
 
 /** The fighter's ability of this kind, or null. */
 export const abilityOf = (who, kind) => abilitiesOf(who).find((ability) => ability.kind === kind) || null;
@@ -126,6 +126,7 @@ export function createFight({ a, b, scaleA = 1, scaleB = 1, random = Math.random
     swords: [],        // the Roaring Knight's swords: warning, then the strike
     swordRuns: [],     // swords still to come in a run
     sliceRuns: [],     // Red Slices still to come: which wave is next
+    rings: [],         // Slice Ambush rings, spreading out
     spikes: [],        // bones jutting from a wall where someone was slammed
     volleys: [],       // Undyne's spears still to throw
     beams: [],         // Kamehameha, while it is firing
@@ -243,9 +244,13 @@ function startConverge(fight, knight, ability) {
   knight.hp = 1;
   knight.burn = null;
   const blades = [];
-  for (let i = 0; i < ability.blades; i += 1) {
-    const angle = (i / ability.blades) * Math.PI * 2;
-    blades.push({ angle, dist: CONVERGE_FAR, x: knight.x, y: knight.y, hitIn: false, hitOut: false });
+  // Each layer is another ring of stars, further out, set between the ones
+  // inside it.
+  for (let layer = 0; layer < (ability.layers || 1); layer += 1) {
+    for (let i = 0; i < ability.blades; i += 1) {
+      const angle = ((i + layer / 2) / ability.blades) * Math.PI * 2;
+      blades.push({ angle, layer, dist: CONVERGE_FAR, x: knight.x, y: knight.y, hitIn: false, hitOut: false });
+    }
   }
   fight.converges.push({ owner: knight, side: knight.side, ability, phase: 'gather', time: 0, blades });
   fight.events.push({ kind: 'converge', uid: knight.uid });
@@ -282,9 +287,9 @@ function tickConverges(fight, dt) {
       if (t >= 1) c.done = true;
     }
     for (const b of c.blades) {
-      b.dist = dist;
-      b.x = knight.x + Math.cos(b.angle) * dist;
-      b.y = knight.y + Math.sin(b.angle) * dist;
+      b.dist = dist * (1 + b.layer * 1.0);
+      b.x = knight.x + Math.cos(b.angle) * b.dist;
+      b.y = knight.y + Math.sin(b.angle) * b.dist;
     }
     if (!foe || foe.hp <= 0) continue;
     for (const b of c.blades) {
@@ -359,6 +364,11 @@ export function hurt(fight, target, amount, { from = null, kind = 'bump' } = {})
     if (!converge || target.convergeUsed) {
       target.reborn = true;
       target.name = target.spec.rebirth.name;
+      target.convergeUsed = false;           // Kaizo Knight has a final attack of its own
+      if (target.spec.rebirth.abilities) {
+        target.abilities = target.spec.rebirth.abilities;
+        target.timers = Object.fromEntries(target.abilities.filter(isClock).map((a) => [a.kind, 0]));
+      }
       target.hp = target.maxHp;
       target.halfForm = false;
       target.burn = null;
@@ -674,6 +684,8 @@ function useAbility(fight, who, foe, ability) {
     announce(fight, who, ability.name);
   } else if (ability.kind === 'swords' && foe && foe.hp > 0) {
     fight.swordRuns.push({ owner: who, side: who.side, ability, left: ability.count, next: 0, spin: fight.random() * Math.PI * 2 });
+    // Kaizo Knight's Sword Dance brings Red Slices along with it.
+    if (ability.withSlices) fight.sliceRuns.push({ owner: who, side: who.side, ability: ability.withSlices, wave: 0, next: 0 });
     announce(fight, who, ability.name);
   } else if (ability.kind === 'barrage' && foe && foe.hp > 0) {
     // One missile out in every direction, evenly round the circle.
@@ -906,6 +918,9 @@ export function swordLine(x, y, angle) {
   return { x1: x - dx * back, y1: y - dy * back, x2: x + dx * on, y2: y + dy * on };
 }
 
+/** How thick a Slice Ambush ring is. */
+export const RING_WIDTH = 14;
+
 /** How wide a sword is, for hitting. */
 export const SWORD_WIDTH = 26;
 
@@ -969,7 +984,30 @@ function tickSwords(fight, dt) {
       }
     }
   }
-  fight.sliceRuns = fight.sliceRuns.filter((r) => r.wave < r.ability.waves.length && r.owner.hp > 0);
+  // Slice Ambush: once its slices have struck, a ring spreads out from the
+  // Knight.
+  for (const run of fight.sliceRuns) {
+    const ring = run.ability.ring;
+    if (!ring || run.wave < run.ability.waves.length || run.ringDone) continue;
+    run.ringIn = (run.ringIn ?? run.ability.warn + run.ability.strike) - dt;
+    if (run.ringIn > 0) continue;
+    run.ringDone = true;
+    fight.rings.push({ owner: run.owner, side: run.side, time: 0, ...ring, hit: false });
+  }
+  fight.sliceRuns = fight.sliceRuns.filter((r) => r.owner.hp > 0
+    && (r.wave < r.ability.waves.length || (r.ability.ring && !r.ringDone)));
+
+  for (const ring of fight.rings) {
+    ring.time += dt;
+    ring.radius = ring.from + (ring.to - ring.from) * Math.min(1, ring.time / ring.lasts);
+    const foe = frontOf(fight, other(ring.side));
+    if (!ring.hit && foe && foe.hp > 0
+      && Math.abs(Math.hypot(foe.x - ring.owner.x, foe.y - ring.owner.y) - ring.radius) <= foe.radius + RING_WIDTH / 2) {
+      ring.hit = true;
+      hurt(fight, foe, ring.damage * fight.sides[ring.side].scale, { from: ring.owner, kind: 'slice' });
+    }
+  }
+  fight.rings = fight.rings.filter((r) => r.time < r.lasts && r.owner.hp > 0);
 
   for (const sword of fight.swords) {
     if (sword.warn > 0) { sword.warn -= dt; continue; }
